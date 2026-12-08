@@ -63,6 +63,14 @@ Organize MJML sections into a logical flow:
 
 Create the MJML structure with proper syntax:
 
+**Local Website Design (Required)**:
+- Read `../edgecdnx.com/src/styles.css` and the current homepage's `src/app/home/home.html` and `home.css` from the local website project. Do not source the design from the deployed site; it may differ.
+- Follow `docs/newsletter/DESIGN_MANUAL.md` for the email-safe translation: white and pale-blue surfaces, dark ink headings with blue emphasis, uppercase numbered labels, thin borders, cyan rules, compact blue buttons, and a dark contrast panel.
+- Keep a single-column, 600px layout. Replace website grids, gradients, animations, and CSS variables with MJML tables, solid hex colors, and email-safe fonts. Content must remain readable without web fonts.
+- Use linked video thumbnails and a text/button fallback, not embedded video or iframes. Asset URLs must be publicly accessible even though the design is sourced locally.
+- Preserve listmonk footer template values and external-link tracking. Use direct social links or MJML's non-sharing social variants so compilation does not rewrite destinations.
+- If the local website design changes, update the design manual with the newsletter. Do not restyle past editions.
+
 **External Link Tracking (Required)**:
 - Always append the literal `@TrackLink` suffix exactly once to every external HTTP(S) navigation URL in `href` attributes, including inline links, buttons, linked images, social links, and raw footer HTML. This includes links to EdgeCDN-X websites, the portal, and documentation.
 - Place `@TrackLink` at the very end of the complete URL, after any query string or fragment. Preserve URLs that already end with it.
