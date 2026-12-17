@@ -1,0 +1,10 @@
+.envrc
+.env
+.env.*
+!.env.example
+*.tfvars
+*.tfvars.json
+*.tfstate*
+*.tfplan
+.terraform/
+kubeconfigs/
