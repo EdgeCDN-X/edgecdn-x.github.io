@@ -1,0 +1,192 @@
+<mjml>
+    <mj-head>
+        <mj-title>EdgeCDN-X Newsletter - December 2026</mj-title>
+        <mj-preview>Caching progress, WASM-powered S3 origins and secure URLs, plus a hands-on video.</mj-preview>
+        <mj-attributes>
+            <mj-all font-family="Arial, Helvetica, sans-serif" />
+            <mj-text color="#353333" font-size="16px" line-height="1.7" padding="0 0 16px" />
+            <mj-section padding="32px 24px" />
+            <mj-button background-color="#013bff" color="#ffffff" border-radius="3px"
+                font-size="14px" font-weight="bold" inner-padding="15px 20px" align="left" padding="8px 0 0" />
+            <mj-class name="eyebrow" color="#013bff" font-size="11px" font-weight="bold"
+                letter-spacing="2px" line-height="1.4" />
+            <mj-class name="heading" font-size="25px" font-weight="bold" line-height="1.2" />
+            <mj-class name="muted" color="#666b73" font-size="14px" />
+        </mj-attributes>
+        <mj-style inline="inline">
+            a { color: #013bff; text-decoration: underline; }
+            h1, h2 { margin: 0; font-size: inherit; font-weight: inherit; line-height: inherit; }
+            p { margin: 0 0 12px; }
+            p:last-child { margin-bottom: 0; }
+        </mj-style>
+    </mj-head>
+
+    <mj-body background-color="#f2f8fc" width="600px">
+        <mj-section background-color="#ffffff" padding="24px" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-image src="https://edgecdnx.com/logo.png" alt="EdgeCDN-X" width="180px"
+                    align="left" padding="0" href="https://edgecdnx.com/@TrackLink" />
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#f2f8fc" padding="36px 24px" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-divider border-color="#01b1ff" border-width="3px" width="32px"
+                    align="left" padding="0 0 20px" />
+                <mj-text mj-class="eyebrow">Engineering notes / December 2026</mj-text>
+                <mj-text font-size="38px" font-weight="bold" line-height="1.1" padding="0 0 20px">
+                    <h1>More control.<br /><span style="color: #3472ed;">Closer to the cache.</span></h1>
+                </mj-text>
+                <mj-text color="#666b73" padding="0 0 20px">
+                    This month, we're sharing progress on the caching layer: APISIX integration,
+                    service-wide cache purging, and WebAssembly plugins that bring S3 origins and
+                    signed content access into the request path.
+                </mj-text>
+                <mj-text mj-class="eyebrow" color="#666b73" padding="0">
+                    Development update / Caching remains work in progress
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#ffffff" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-text mj-class="eyebrow">01 / Caching progress</mj-text>
+                <mj-text mj-class="heading"><h2>Configure. Observe. Refresh.</h2></mj-text>
+                <mj-text>
+                    The APISIX cache controller translates Service resources into routes, upstreams,
+                    and cache configuration for HTTP(S) and S3 origins. Query-parameter allowlists
+                    give you control over which parameters remain in the request, while rewrite
+                    rules support origin path mapping.
+                </mj-text>
+                <mj-text>
+                    <p><b>Refresh content after a deployment.</b> New service-wide purge support
+                        advances the cache-key generation once each node applies the updated
+                        configuration, effectively a quick way of invalidating the cache.</p>
+                    <p><b>See how the cache is behaving.</b> The new CDN access-log and analytics
+                        pipeline reports requests, delivered bytes, origin traffic, and cache
+                        HIT/MISS ratios, with per-location breakdowns.</p>
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#353333" border-top="3px solid #01b1ff">
+            <mj-column>
+                <mj-text mj-class="eyebrow" color="#01b1ff">Inside the request path / WebAssembly</mj-text>
+                <mj-text mj-class="heading" color="#ffffff">
+                    <h2>Small plugins.<br />Two important jobs.</h2>
+                </mj-text>
+                <mj-text color="#ffffff" padding="0">
+                    WASM plugins run inside APISIX to sign requests to S3 and authorize access
+                    to protected content. For this controller, those jobs no longer require
+                    separate S3 gateway or secure-URL validation deployments.
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#ffffff" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-text mj-class="eyebrow">02 / S3 upstreams</mj-text>
+                <mj-text mj-class="heading"><h2>Private objects. Signed origin requests.</h2></mj-text>
+                <mj-text>
+                    The <b>s3-gateway</b> WASM plugin signs read-only object requests with AWS
+                    Signature V4. The controller wires up the S3 upstream, signing plugin, disk
+                    cache, query filter, and error-sanitizing response rewrite.
+                </mj-text>
+                <mj-text padding="0">
+                    Both path-style and virtual-hosted-style origins are supported, using static
+                    access-key credentials. Client query parameters are not forwarded to S3.
+                    This is object delivery, not a general S3 API: temporary credentials,
+                    directory listings, and index pages are not supported.
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#ffffff" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-text mj-class="eyebrow">03 / Secured URLs</mj-text>
+                <mj-text mj-class="heading"><h2>Check access. Then serve the cache.</h2></mj-text>
+                <mj-text>
+                    The <b>secure-urls</b> WASM plugin validates HMAC-SHA256 signed URLs and prefix
+                    session cookies for static and S3 origins. Single-object links carry an
+                    expiry and key name; prefix-based access supports groups of files such as
+                    HLS or DASH streams. Optional client-IP binding adds another access constraint.
+                </mj-text>
+                <mj-text>
+                    Authorization runs on every request, <b>including cache hits</b>, before
+                    signature parameters are filtered out. Protected responses are marked
+                    <b>private, no-store</b> for downstream caches, while APISIX's own cache
+                    remains usable.
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#f2f8fc" border-bottom="1px solid #d7dce3">
+            <mj-column>
+                <mj-text mj-class="eyebrow">04 / Watch the walkthrough</mj-text>
+                <mj-text mj-class="heading"><h2>Create a caching service.</h2></mj-text>
+                <mj-text>
+                    Prefer to see it in action? This video demonstrates how to create a caching
+                    service in EdgeCDN-X.
+                </mj-text>
+                <mj-image src="https://i.ytimg.com/vi/iud8NXRdqC4/hqdefault.jpg"
+                    href="https://www.youtube.com/watch?v=iud8NXRdqC4@TrackLink"
+                    alt="Watch the video: how to create an EdgeCDN-X caching service"
+                    width="552px" padding="0 0 16px" />
+                <mj-button href="https://www.youtube.com/watch?v=iud8NXRdqC4@TrackLink" target="_blank">
+                    Watch: create a caching service
+                </mj-button>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#ffffff">
+            <mj-column>
+                <mj-text mj-class="eyebrow">Keep building / Open source</mj-text>
+                <mj-text mj-class="heading"><h2>Follow the work. Share your use case.</h2></mj-text>
+                <mj-text>
+                    Explore the documentation and source, then tell us what you want to cache:
+                    static assets, private S3 objects, or protected streams. Feedback helps
+                    shape the next steps.
+                </mj-text>
+                <mj-button href="https://edgecdn-x.github.io/@TrackLink" target="_blank">
+                    Explore the documentation
+                </mj-button>
+                <mj-text mj-class="muted" padding="20px 0 0">
+                    Already using EdgeCDN-X?
+                    <a href="https://portal.edgecdnx.com/@TrackLink">Open the portal</a>.
+                    Discuss caching use cases on
+                    <a href="https://n8n.tbotech.sk/form/5e66f7f3-f59e-4973-aa75-26a343a9b0ba@TrackLink">Contact Form</a>.
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#353333" padding="28px 24px" border-top="3px solid #01b1ff">
+            <mj-column>
+                <mj-text align="center" color="#ffffff" font-size="13px">
+                    <a href="https://www.youtube.com/@edgecdnx@TrackLink" style="color: #ffffff;">YouTube</a>
+                    &#160; / &#160;
+                    <a href="https://x.com/EdgecdnX@TrackLink" style="color: #ffffff;">X</a>
+                    &#160; / &#160;
+                    <a href="https://github.com/EdgeCDN-X@TrackLink" style="color: #ffffff;">GitHub</a>
+                </mj-text>
+                <mj-text align="center" font-size="12px" color="#ffffff" padding="0">
+                    2026 TboTech s.r.o. - EdgeCDN-X<br />Slovakia
+                </mj-text>
+            </mj-column>
+        </mj-section>
+
+        <mj-section background-color="#ffffff" padding="16px 24px 0">
+            <mj-column>
+                <mj-raw>
+                    <div class="footer" style="text-align: center;font-size: 12px;color: #888;">
+                        <p>
+                            <a href="{{ UnsubscribeURL }}" style="color: #888;">{{ L.T "email.unsub" }}</a>
+                            &nbsp;&nbsp;
+                            <a href="{{ MessageURL }}" style="color: #888;">{{ L.T "email.viewInBrowser" }}</a>
+                        </p>
+                    </div>
+                    <div class="gutter" style="padding: 30px;">&nbsp;{{ TrackView }}</div>
+                </mj-raw>
+            </mj-column>
+        </mj-section>
+    </mj-body>
+</mjml>
