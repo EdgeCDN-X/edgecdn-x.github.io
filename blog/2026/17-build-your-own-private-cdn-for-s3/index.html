@@ -1,0 +1,761 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Build a small multi-region CDN with NGINX S3 Gateway and EdgeCDN-X.">
+      
+      
+      
+        <link rel="canonical" href="https://edgecdn-x.github.io/blog/2026/17-build-your-own-private-cdn-for-s3/">
+      
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Build Your Own Private CDN for S3 - EdgeCDN-X</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#put-nginx-s3-gateway-near-the-readers" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="EdgeCDN-X" class="md-header__button md-logo" aria-label="EdgeCDN-X" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            EdgeCDN-X
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Build Your Own Private CDN for S3
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="EdgeCDN-X" class="md-nav__button md-logo" aria-label="EdgeCDN-X" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    EdgeCDN-X
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../standalone-dns-deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Standalone DNS Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../user-guide/defining-projects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Defining Projects
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../user-guide/defining-zones-and-records/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Defining Zones and Records
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../user-guide/defining-locations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Defining Locations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../user-guide/defining-healthchecks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Defining Health Checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../user-guide/configuring-external-dns/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuring ExternalDNS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../tags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../contact/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contact
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../privacy-policy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Privacy Policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../terms-of-service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terms of Service
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#put-nginx-s3-gateway-near-the-readers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Put NGINX S3 Gateway near the readers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#give-readers-one-address" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Give readers one address
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#follow-the-second-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Follow the second request
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-view-from-outside-frankfurt" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The view from outside Frankfurt
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+  <h1>Build Your Own Private CDN for S3</h1>
+
+<p>Put a file in an S3 bucket in Frankfurt and you can serve it to someone in Jakarta. But every download still has to travel from Frankfurt. Uploading the file was easy; getting it closer to the people reading it is where this project starts.</p>
+<p>A content delivery network (CDN) addresses this by caching files closer to readers and directing requests to those caches. We can build a simple version with NGINX S3 Gateway handling the files and EdgeCDN-X DNS choosing a regional gateway. Here, "private" means infrastructure we control, not access-restricted content.</p>
+<p><img alt="Architecture showing EdgeCDN-X DNS directing readers to NGINX S3 Gateway caches on Civo Kubernetes in Frankfurt, Jakarta, and New York, with cache misses fetched from a single DigitalOcean Spaces origin in Frankfurt." src="../media/private-s3-cdn-architecture.png" /></p>
+<h2 id="put-nginx-s3-gateway-near-the-readers">Put NGINX S3 Gateway near the readers</h2>
+<p>We provision three single-node Kubernetes clusters on Civo: one in Frankfurt, one in Jakarta, and one in New York. Each runs NGINX S3 Gateway behind a Kubernetes LoadBalancer Service. Civo's <a href="https://www.civo.com/pricing#data-transfer">current pricing lists free data transfer</a>, which makes it an appealing host for the caches. Origin storage and transfer costs still need to be accounted for separately.</p>
+<p>For storage, this project uses DigitalOcean Spaces, which provides an S3-compatible interface. All three gateways are configured with the same bucket, region, and storage endpoint. A bucket-scoped, read-only key lets them retrieve objects; Kubernetes Secrets supply the credentials to the containers.</p>
+<p>There is no bucket replication job. The gateways pull content when someone asks for it.</p>
+<p>Imagine a reader requesting <code>/hello-world.html</code> through the Jakarta gateway. If the file is not cached, NGINX retrieves it from Spaces in Frankfurt, returns it to the reader, and keeps a cached copy. A subsequent request can be answered in Jakarta while that copy remains fresh.</p>
+<p>Each location fills its cache independently. The cache lives on an <code>emptyDir</code> volume mounted at <code>/var/cache/nginx</code>, so replacing a Pod means filling it again.</p>
+<p>The origin's cache headers tell NGINX how long a copy can remain fresh. Our example object sets <code>Cache-Control: max-age=86400</code>, allowing it to be cached for 24 hours. Updating the object in the bucket does not immediately invalidate copies already cached at the gateways.</p>
+<p>Before trying the regional gateways, we need a baseline. We asked Globalping to fetch the object directly from Spaces using 50 probes around the world. The European probes averaged 68 ms; the 25 probes outside Europe averaged 523 ms.</p>
+<p>The map tells the same story: green around Europe, with slower responses farther from Frankfurt. The file is only 14 bytes, so this test is about how long a request takes, not how much data the connection can carry.</p>
+<p><img alt="Globalping direct-origin test: European probes averaged 68 ms, while probes outside Europe averaged 523 ms." src="../media/globaping-digitalocean-direct.png" /></p>
+<h2 id="give-readers-one-address">Give readers one address</h2>
+<p>At this point, there are three working gateways, but asking readers to choose one would rather defeat the purpose.</p>
+<p>Instead, all three locations publish the same hostname. EdgeCDN-X DNS answers lookups according to a geographic policy: Europe goes to Frankfurt, Asia and Oceania to Jakarta, and the Americas to New York. Frankfurt is the default when no geographic match is found. This is continent-based routing, not a guarantee of the lowest-latency gateway for every reader.</p>
+<p>The reader uses one URL. DNS supplies a regional gateway address, and the browser connects to that gateway directly.</p>
+<p>To wire this up, each cluster runs <a href="https://github.com/EdgeCDN-X/edgecdnx-external-dns-webhook">ExternalDNS with the EdgeCDN-X webhook</a>. ExternalDNS watches the gateway Service; annotations specify the shared hostname, geographic routing, assigned continents, and an HTTP health check at <code>/health</code>. The webhook publishes that configuration through the EdgeCDN-X API.</p>
+<p>Each cluster gets its own ExternalDNS ownership identifier and TXT prefix, allowing the three clusters to manage their records under one hostname. The Frankfurt Service shows how the routing policy is attached to the gateway:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span>kubectl<span class="w"> </span>get<span class="w"> </span>svc<span class="w"> </span>nginx-s3<span class="w"> </span>-o<span class="w"> </span>yaml
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="go">apiVersion: v1</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="go">kind: Service</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="go">metadata:</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="go">  annotations:</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="go">    external-dns.kubernetes.io/hostname: pmcdn.tbotech.sk</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="go">    external-dns.kubernetes.io/set-identifier: pmcdn-fra1</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="go">    external-dns.kubernetes.io/ttl: "60"</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-continents: EU</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-geo-default: "true"</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-health-endpoint: /health</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-health-port: "80"</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-health-protocol: http</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="go">    external-dns.kubernetes.io/webhook-edgecdnx-routing: geo</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="gp"># </span>Remaining<span class="w"> </span>Service<span class="w"> </span>fields<span class="w"> </span>omitted.
+</span></code></pre></div>
+<p>Once ExternalDNS has published the configuration, all three gateways appear as locations in the EdgeCDN-X dashboard. We can check that Frankfurt, Jakarta, and New York are registered and reporting healthy:</p>
+<p><img alt="EdgeCDN-X dashboard showing the Frankfurt, Jakarta, and New York gateway locations, all marked healthy." src="../media/edgecdnx-locations.png" /></p>
+<p>Opening Jakarta's health view shows its assignments to Asia and Oceania, along with probe results for the gateway. The <code>/health</code> checks feed into DNS routing: an endpoint marked unhealthy is excluded from new answers for that address family. Previously returned answers can still remain in DNS caches until their TTL expires.</p>
+<p><img alt="Jakarta location details showing Asia and Oceania routing attributes and successful HTTP health checks from two probe sources." src="../media/healthchecks.png" /></p>
+<h2 id="follow-the-second-request">Follow the second request</h2>
+<p>The interesting request is the one after the cache has warmed. The first reader in Jakarta may still wait for Frankfurt. The next reader can get the same file without that origin fetch. That is how one bucket becomes a regional delivery service without maintaining three copies yourself.</p>
+<p>The deployment adds an <code>X-Cache-Status</code> response header to make that difference visible. Here is a request to the shared hostname after the object has been cached:</p>
+<div class="language-console highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span>curl<span class="w"> </span>http://pmcdn.tbotech.sk/hello-world.html<span class="w"> </span>-v
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="go">* Host pmcdn.tbotech.sk:80 was resolved.</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="go">* IPv6: (none)</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="go">* IPv4: 212.2.247.230</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="go">*   Trying 212.2.247.230:80...</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="go">* Connected to pmcdn.tbotech.sk (212.2.247.230) port 80</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="go">&gt; GET /hello-world.html HTTP/1.1</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="go">&gt; Host: pmcdn.tbotech.sk</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="go">&gt; User-Agent: curl/8.7.1</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="go">&gt; Accept: */*</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="go">&gt; </span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="go">* Request completely sent off</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="go">&lt; HTTP/1.1 200 OK</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="go">&lt; Server: nginx</span>
+</span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="go">&lt; Date: Thu, 17 Dec 2026 08:40:13 GMT</span>
+</span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="go">&lt; Content-Type: text/html</span>
+</span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="go">&lt; Content-Length: 14</span>
+</span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="go">&lt; Connection: keep-alive</span>
+</span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="go">&lt; last-modified: Thu, 17 Dec 2026 08:29:32 GMT</span>
+</span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="go">&lt; x-rgw-object-type: Normal</span>
+</span><span id="__span-1-21"><a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a><span class="go">&lt; etag: "746308829575e17c3331bbcb00c0898b"</span>
+</span><span id="__span-1-22"><a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a><span class="go">&lt; cache-control: max-age=86400</span>
+</span><span id="__span-1-23"><a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a><span class="go">&lt; vary: Origin, Access-Control-Request-Headers, Access-Control-Request-Method</span>
+</span><span id="__span-1-24"><a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a><span class="go">&lt; strict-transport-security: max-age=15552000; includeSubDomains; preload</span>
+</span><span id="__span-1-25"><a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a><span class="go">&lt; X-Cache-Status: HIT</span>
+</span><span id="__span-1-26"><a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a><span class="go">&lt; Accept-Ranges: bytes</span>
+</span><span id="__span-1-27"><a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a><span class="go">&lt; </span>
+</span><span id="__span-1-28"><a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a><span class="go">Hello, world!</span>
+</span></code></pre></div>
+<p><code>X-Cache-Status: HIT</code> confirms that NGINX served a cached copy. The <code>cache-control: max-age=86400</code> header shows its freshness lifetime. The request no longer needs to fetch the object from Frankfurt.</p>
+<h2 id="the-view-from-outside-frankfurt">The view from outside Frankfurt</h2>
+<p>With the regional caches warmed, we ran another Globalping test, this time against the shared hostname. The map is noticeably greener, including the sampled locations in North America and Japan that previously had to reach the Frankfurt origin.</p>
+<p><img alt="Globalping test through EdgeCDN-X DNS and the regional gateways, showing greener response-time markers in the sampled locations." src="../media/globalping-pmcdn.png" /></p>
+<p>The second run requested 10 probes rather than 50, so these screenshots are not a like-for-like benchmark or evidence of a particular percentage improvement. They do show the regional setup working alongside the cache-hit response above. A matched set of probes would be the next step for quantifying the difference.</p>
+<p>We still have one source bucket. What changed is where readers collect the files: NGINX S3 Gateway caches them in each region, and EdgeCDN-X DNS directs requests to those gateways. This HTTP-only experiment uses single-node locations and disposable caches, but it demonstrates the delivery path without replicating the bucket.</p>
+<p>To build the routing side, follow the <a href="https://edgecdn-x.github.io/user-guide/configuring-external-dns/">EdgeCDN-X ExternalDNS guide</a> and connect your gateway Services to the same hostname.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["content.tabs.link"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
