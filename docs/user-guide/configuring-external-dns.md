@@ -29,6 +29,8 @@ and
 - Access from both clusters to the released webhook image,
   `ghcr.io/edgecdn-x/edgecdnx-external-dns-webhook:latest`. For reproducible
   deployments, pin the image to a release tag or digest instead of `latest`.
+  Routed CNAME targets require webhook `v1.0.2` or later and an EdgeCDN-X DNS
+  plugin that supports CNAME-backed Location nodes.
 - `envsubst` for rendering the deployment example.
 
 The example pins ExternalDNS to `v0.24.0`, as in the E2E harness. Since
@@ -298,10 +300,53 @@ All annotation suffixes below follow
 | `rr` | `RoundRobin` | No policy-specific annotations. |
 | `failover` | `Failover` | `edgecdnx-failover-role`: `primary` (default) or `secondary`. Primary requires `edgecdnx-fallback` naming the fallback Location. |
 
-Non-simple routing requires a valid DNS-1123 `set-identifier` and IP targets
-producing `A` records. It cannot route a CNAME target through Locations.
-All clusters publishing the same hostname and record type should use a
-consistent routing policy and TTL.
+Non-simple routing requires a valid DNS-1123 `set-identifier` and accepts IPv4,
+IPv6, or a CNAME hostname target. All clusters publishing the same hostname
+should use a consistent routing policy and TTL.
+
+### Route to a load balancer hostname
+
+For a non-simple policy, the webhook stores a CNAME target in the Location
+node's `cname` field, leaving `ipv4` and `ipv6` empty. The target must be a
+single valid hostname, different from the published hostname.
+
+The webhook creates routed **A and AAAA** DNSEndpoints for the published name,
+both using the Location. The DNS plugin can answer A or AAAA queries with the
+node's CNAME target; this is not a routed CNAME DNSEndpoint and does not provide
+a direct CNAME query response. Simple routing instead publishes a CNAME record
+directly without creating a Location.
+
+To publish a Service load balancer's hostname, configure ExternalDNS with
+`--source=service` in addition to or instead of `--source=ingress`. Leave
+`--resolve-service-load-balancer-hostname` disabled: enabling it resolves the
+hostname to IP addresses before the webhook receives it.
+
+If the Service status contains both an IP and a hostname, ExternalDNS prefers
+the A/AAAA candidate and discards the CNAME candidate. To use the hostname
+instead, set the target annotation on the Service in its owning manifest or
+Helm values:
+
+```yaml
+metadata:
+  annotations:
+    external-dns.kubernetes.io/hostname: app.example.com
+    external-dns.kubernetes.io/target: lb.example.net
+    external-dns.kubernetes.io/set-identifier: cluster-fra
+    external-dns.kubernetes.io/webhook-edgecdnx-routing: geo
+    external-dns.kubernetes.io/webhook-edgecdnx-continents: EU
+```
+
+Replace both hostnames with your own. The explicit target overrides the
+Service's discovered load balancer targets; update it if the load balancer
+hostname changes. If the Service reports only a hostname, the target
+annotation is not needed. An Ingress can also specify a hostname using its
+`external-dns.kubernetes.io/target` annotation.
+
+When mixing CNAME-backed and IP-backed Locations, each selected Location needs
+a usable target for each published address family: routing selects a Location
+before checking its nodes for that family, so a query may otherwise fall through.
+
+### Configure geolocation and failover
 
 For geolocation, replace the weighted routing annotations on Frankfurt with:
 
@@ -388,8 +433,8 @@ context before interpreting the API result.
 
 In the EdgeCDN-X UI or Project API, inspect:
 
-- **Locations:** one per set-identifier, with the correct target IPs and policy
-  settings.
+- **Locations:** one per set-identifier, with the correct target IPs or node
+  `cname`, and policy settings.
 - **HealthCheckProfiles:** one per Location when health annotations are enabled.
 - **Zone DNS endpoints:** one shared routed endpoint per hostname and record
   type, plus each cluster's ownership TXT records.
@@ -405,6 +450,7 @@ Once the Zone is served by EdgeCDN-X DNS, query an authoritative server directly
 
 ```bash
 dig @<authoritative-dns-server> e2e.tbotech.sk A
+dig @<authoritative-dns-server> e2e.tbotech.sk AAAA
 ```
 
 Use your own hostname if you changed it from `e2e.tbotech.sk`.
@@ -421,7 +467,9 @@ proof of a weighted traffic distribution.
 | Webhook connection refused or readiness fails | Listener address, port `8888`, and probe configuration. |
 | API authorization errors | Project ID, API key scope, and permissions for Zones, Locations, and HealthCheckProfiles as applicable. |
 | Hostname is not published | The Project has a matching Zone; the Ingress has a host and target; annotation prefix matches the ExternalDNS version. |
-| HTTP `400` from the webhook | Missing/invalid set-identifier, non-IP routed targets, invalid annotation values, or annotations from another policy. |
+| HTTP `400` from the webhook | Missing/invalid set-identifier, invalid routed IP or CNAME target, multiple CNAME targets, invalid annotation values, or annotations from another policy. |
+| `discarding CNAME record` in ExternalDNS | Check whether the Service status or another source publishes both an IP and a hostname for the same name and set-identifier. ExternalDNS prefers A/AAAA; use an explicit hostname target if the CNAME is intended. |
+| CNAME target is stored as IPs | Check that `--resolve-service-load-balancer-hostname` is disabled and the source supplies a hostname-only target. |
 | Clusters overwrite or ignore each other's records | Distinct, stable TXT owner IDs and TXT prefixes, distinct set-identifiers, and consistent routing policy. |
 | Existing Location cannot be adopted | The webhook refuses to modify Locations without its management and endpoint labels; choose a new set-identifier. |
 | DNS returns no usable target | Inspect authoritative DNS, Location health and maintenance state, real target reachability, and Zone delegation. |
